@@ -6,6 +6,7 @@ local scaleup = 1 /scale.Scale
 local scaledown = scale.Scale
 
 local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
 
 local Data = T.GetTheme()
 
@@ -13,6 +14,21 @@ local cleant = {}
 local clean = function(value)
     table.insert(cleant,value)
 end
+
+local filepath = "Zeouron/Profiles/"..game.PlaceId
+
+if false then --isfile(filepath) then
+    save = game:GetService("HttpService"):JSONDecode(readfile(filepath))
+else
+	save = {}
+    save.GUIPositions = {}
+    save.ModuleValues = {}
+end
+
+local steps = 0
+clean(RS.Stepped:Connect(function()
+    writefile(filepath,game:GetService("HttpService"):JSONEncode(save))
+end))
 
 if getgenv().CleanUI then
     getgenv().CleanUI()
@@ -25,26 +41,23 @@ getgenv().CleanUI = function()
         elseif typeof(v) == "RBXScriptConnection" then
         	v:Disconnect()
         elseif typeof(v) == "function" then
-        	v()
+        	task.spawn(v)
         end
     end
 end
 
 local UIContents = Instance.new("Frame")
 UIContents.BackgroundTransparency = 1
+UIContents.Visible = false
+UIContents.Size = UDim2.new(1,0,1)
 UIContents.Parent = G
 
 returntable.UIContents = UIContents
 
-local Blur = Instance.new("BlurEffect",game.Lighting)
-Blur.Size = 12
-clean(Blur)
-
 local background = Instance.new("Frame")
-background.Size = UDim2.new(1,0,1,game:GetService("GuiService"):GetGuiInset().Y)
-background.Position = UDim2.new(0,0,0,-game:GetService("GuiService"):GetGuiInset().Y)
+background.Size = UDim2.new(1,0,1)
 background.BackgroundColor3 = Color3.new(0,0,0)
-background.BackgroundTransparency = 0.55
+background.BackgroundTransparency = 1
 background.ZIndex = -999
 background.Parent = G
 
@@ -55,12 +68,7 @@ returntable.OnContentsVisibility = function() end
 returntable.Enabled = true
 returntable.Disable = function()
     task.spawn(returntable.OnContentsVisibility,false)
-    T.Tween({
-        Blur,
-        "Size",
-        0.2,
-        0
-    })
+    game:GetService("RunService"):SetRobloxGuiFocused(false)
 	T.Tween({
         background,
         "BackgroundTransparency",
@@ -72,12 +80,7 @@ end
 
 returntable.Enable = function()
     task.spawn(returntable.OnContentsVisibility,true)
-    T.Tween({
-        Blur,
-        "Size",
-        0.2,
-        12
-    })
+    game:GetService("RunService"):SetRobloxGuiFocused(true)
 	T.Tween({
         background,
         "BackgroundTransparency",
@@ -95,6 +98,7 @@ enablebutton.ZIndex = 5
 enablebutton.BackgroundTransparency = 1
 enablebutton.Image = T.LoadAsset("OpenerMain.png")
 enablebutton.ZIndex = 100000
+enablebutton.Visible = T.IsMobile
 enablebutton.Parent = G
 
 returntable.Toggle = function()
@@ -109,15 +113,25 @@ end
 enablebutton.Activated:Connect(returntable.Toggle)
 
 UIS.InputBegan:Connect(function(input)
-    if input.KeyCode == Enum.KeyCode.M then
+    if not UIS:GetFocusedTextBox() and input.KeyCode == Enum.KeyCode.RightShift then
         returntable.Toggle()
     end
 end)
 
+dark = function(col, num)
+    local h, s, v = col:ToHSV()
+    return Color3.fromHSV(h, s, math.clamp(select(3, Data.BgC:ToHSV()) > 0.5 and v + num or v - num, 0, 1))
+end
+
+light = function(col, num)
+    local h, s, v = col:ToHSV()
+    return Color3.fromHSV(h, s, math.clamp(select(3, Data.BgC:ToHSV()) > 0.5 and v - num or v + num, 0, 1))
+end
+
 local tooltip = Instance.new("TextLabel")
-tooltip.Position = UDim2.new(0,0,0)
+tooltip.Position = UDim2.new(-1,0,-1)
 tooltip.ZIndex = 5
-tooltip.BackgroundColor3 = Data.DarkerC
+tooltip.BackgroundColor3 = dark(Data.DarkerC,0.075)
 tooltip.Text = ""
 tooltip.TextColor3 = Data.Color
 tooltip.TextSize = 18
@@ -128,13 +142,17 @@ tooltip.Parent = G
 T.AddRound(tooltip)
 T.AddBlur(tooltip)
 
--- skidded from vape v4 :money:
 local addtooltip = function(gui, text)
 	if not text then return end
 
 	local function tooltipMoved(x, y)
      	tooltip.Visible = true
-		tooltip.Position = UDim2.new(0,x *scaleup +(5 *scaleup),0,(y *scaleup +(5 *scaleup)) -(game:GetService("GuiService"):GetGuiInset().Y *scaleup))
+      	local pos = Vector2.new(x +5,y +5)
+       	local endpos = (x *scaleup) +tooltip.AbsoluteSize.X +15
+       	if endpos >workspace.CurrentCamera.ViewportSize.X then
+            pos = Vector2.new(pos.X +(workspace.CurrentCamera.ViewportSize.X -endpos),pos.Y)
+        end
+		tooltip.Position = UDim2.new(0,pos.X *scaleup,0,pos.Y *scaleup)
 	end
 
 	gui.MouseEnter:Connect(function(x, y)
@@ -149,45 +167,45 @@ local addtooltip = function(gui, text)
 	end)
 end
 
--- thanks vape.
-dark = function(col, num)
-    local h, s, v = col:ToHSV()
-    return Color3.fromHSV(h, s, math.clamp(select(3, Data.BgC:ToHSV()) > 0.5 and v + num or v - num, 0, 1))
-end
-
-light = function(col, num)
-    local h, s, v = col:ToHSV()
-    return Color3.fromHSV(h, s, math.clamp(select(3, Data.BgC:ToHSV()) > 0.5 and v - num or v + num, 0, 1))
-end
-
 local windows = 0
+local modules = 0
 returntable.Tabs = {}
 returntable.Modules = {}
 returntable.NewTab = function(name)
  	windows = windows +1
   	local index = windows
+   
+   	local savedpath = save.GUIPositions[name] and UDim2.new(0,tonumber(string.split(save.GUIPositions[name],",")[1]),0,tonumber(string.split(save.GUIPositions[name],",")[2]))
   
     local window = Instance.new("Frame")
 	window.Name = windows..name
 	window.Size = UDim2.new(0,185,0,33)
- 	window.Position = UDim2.new(0,25 +(windows *195) -195,0,10)
+ 	window.Position = savedpath or UDim2.new(0,25 +(windows *190) -195,0,40)
 	window.BackgroundColor3 = Data.BgC
 	window.Visible = true
  	window.Active = true
-  	--[[window.Draggable = true]]
+  	window.BackgroundTransparency = 0.1
+   	window.ClipsDescendants = true
+    window.ZIndex = windows *100
 	window.Parent = UIContents
 	T.AddBlur(window)
 	T.AddRound(window)
+ 	local drag = T.MakeDraggable(window)
+  
+  	drag.DragContinue:Connect(function()
+       	-- why cant httpservice encode vector2s, ts pmo
+    	--save.GUIPositions[name] = Vector2.new(window.Position.X.Offset,window.Position.Y.Offset)
+     	save.GUIPositions[name] = window.Position.X.Offset..","..window.Position.Y.Offset
+   	end)
  
- 	--[[local descendantfunc = function(v,ind)
-      	local ind = ind or index *25
-     	for _,b in pairs({"UICorner","UIStroke","UIListLayout"}) do
-        	if v:IsA(b) then
-            	return
-            end
-        end
-    	v.ZIndex += ind
-    end]]
+ 	window.DescendantAdded:Connect(function(v)
+      	if v:IsA("GuiObject") then
+    		v.ZIndex += window.ZIndex
+      		v:GetPropertyChangedSignal("ZIndex"):Connect(function(z)
+            	v.ZIndex += window.ZIndex
+            end)
+      	end
+    end)
  
 	local tabenv = {}
  	returntable.Tabs[name] = tabenv
@@ -199,12 +217,7 @@ returntable.NewTab = function(name)
        	for _,v in pairs(returntable.Tabs) do
            	if v.Index > index then
                	v.Frame.Position -= UDim2.new(0,195,0,0)
-               	--v.Frame.ZIndex -= 25
                	v.Index -= 1
-               
-               	--[[for _,v in pairs(v.Frame:GetDescendants()) do
-               		descendantfunc(v,-25)
-               	end]]
            	end
        	end
        	window:Destroy()
@@ -275,17 +288,28 @@ returntable.NewTab = function(name)
  
  	local list = Instance.new("UIListLayout",modulelist)
   	list.SortOrder = "LayoutOrder"
- 
- 	local ModulePreset = function(args,env,tooltip)
+   
+   	local ModulePreset = function(args,env,tooltip)
+        modules += 1
+        if not save.ModuleValues[args.Name..modules] then
+        	save.ModuleValues[args.Name..modules] = {}
+        end
+        
     	local frame = Instance.new("Frame")
     	frame.Name = args.Name
     	frame.Size = UDim2.new(1,0,0,33)
     	frame.BackgroundTransparency = 1
     	frame.Visible = true
      
+     	frame.DescendantAdded:Connect(function(v)
+        	pcall(function() v.ZIndex += frame.ZIndex end)
+        end)
+     
      	returntable.Modules[args.Name] = env
       	env.Remove = function() frame:Destroy() end
        	env.Enable = function(bool) frame.Visible = bool end
+        
+        
      
      	if tooltip == nil then
           	local tooltipframe = Instance.new("Frame")
@@ -319,6 +343,8 @@ returntable.NewTab = function(name)
      	local frame = ModulePreset(args,env)
       	frame.Parent = parent
        
+       	local savepath = save.ModuleValues[args.Name..modules]
+       
        	local buttonframe = Instance.new("TextButton")
       	buttonframe.Size = UDim2.new(1,0,0,33)
         buttonframe.BackgroundTransparency = 1
@@ -349,6 +375,7 @@ returntable.NewTab = function(name)
             
             buttonframe.BackgroundTransparency = env.Toggled and 0 or 1
             env.Label.TextColor3 = env.Toggled and Color3.new(1,1,1) or Data.Color
+            env.Label.ZIndex = env.Toggled and 3 or 2
             line.Visible = env.Toggled
             env.Dots.ImageLabel.ImageColor3 = env.Toggled and Color3.new(1,1,1) or Data.Color
             
@@ -392,7 +419,7 @@ returntable.NewTab = function(name)
         buttonframe.Activated:Connect(function()
             local clone = circle:Clone()
             local mousepos = UIS:GetMouseLocation()
-            clone.Position = UDim2.new(0,mousepos.X *scaleup -(buttonframe.AbsolutePosition.X *scaleup),0,mousepos.Y *scaleup -(buttonframe.AbsolutePosition.Y *scaleup) -(game:GetService("GuiService"):GetGuiInset().Y *scaleup))
+            clone.Position = UDim2.new(0,mousepos.X *scaleup -(buttonframe.AbsolutePosition.X *scaleup),0,mousepos.Y *scaleup -(buttonframe.AbsolutePosition.Y *scaleup) -(60 *scaleup))
             clone.Parent = buttonframe
             
             T.Tween({
@@ -425,6 +452,9 @@ returntable.NewTab = function(name)
      	local frame = ModulePreset(args,env)
       	frame.Parent = parent
        
+       	local savepath = save.ModuleValues[args.Name..modules]
+        if not savepath.Toggled then savepath.Toggled = args.Default end
+       
        	--thanks vape v4 for the ui :money:
        	local knobholder = Instance.new("Frame")
 		knobholder.Size = UDim2.fromOffset(22, 12)
@@ -452,6 +482,7 @@ returntable.NewTab = function(name)
         env.Toggle = function(val)
             local val = typeof(val) == "boolean" and val or not env.Toggled
             env.Toggled = val
+            savepath.Toggled = env.Toggled
             
             T.Tween({
                 knobholder,
@@ -471,7 +502,7 @@ returntable.NewTab = function(name)
         end
         button.Activated:Connect(env.Toggle)
         
-        if args.Default then
+        if savepath.Toggled then
         	env.Toggle()
         end
      
@@ -482,24 +513,33 @@ returntable.NewTab = function(name)
     	local env = {}
      
      	local frame = ModulePreset(args,env,true)
-      	env.Label:Destroy()
       	frame.Parent = parent
        
-       	env.Value = args.Default
+       	local isinsettings = false -- (scrapped feature, sob)
+       	local savepath = save.ModuleValues[args.Name..modules]
+        if not savepath.Value then savepath.Value = args.Default end
+       	
+       	env.Value = math.round(savepath.Value *100) /100
         
-        local label = Instance.new("TextLabel")
-      	label.Size = UDim2.new(1,0,0,33 /2)
-       	label.Position = UDim2.new(0,11)
-        label.BackgroundTransparency = 1
-        label.Text = args.Name
-        label.TextColor3 = Data.Color
-        label.TextSize = 18
-        label.Font = Data.Font
-        label.TextXAlignment = "Left"
-        label.ZIndex = 2
-        label.Parent = frame
+        local label = env.Label
+        if not isinsettings then
+            env.Label:Destroy()
+        	label = Instance.new("TextLabel")
+            label.Size = UDim2.new(1,0,0,33 /2)
+            label.Position = UDim2.new(0,11)
+            label.BackgroundTransparency = 1
+            label.Text = args.Name
+            label.TextColor3 = Data.Color
+            label.TextSize = 18
+            label.Font = Data.Font
+            label.TextXAlignment = "Left"
+            label.ZIndex = 2
+            label.Parent = frame
+        else
+        	label.Size = UDim2.new(1,-134,0,33)
+        end
         
-        addtooltip(label,args.Tooltip)
+        --addtooltip(label,args.Tooltip)
         
         local valuelabel = Instance.new("TextBox")
       	valuelabel.Size = UDim2.new(1,0,0,33 /2)
@@ -513,11 +553,13 @@ returntable.NewTab = function(name)
         valuelabel.TextXAlignment = "Right"
         valuelabel.ZIndex = 2
         valuelabel.ClearTextOnFocus = false
+        valuelabel.Visible = not isinsettings
         valuelabel.Parent = frame
         
         local backbar = Instance.new("Frame")
-        backbar.Size = UDim2.new(1,-20,0,6)
-        backbar.Position = UDim2.new(0,10,1,-11)
+        backbar.Size = not isinsettings and UDim2.new(1,-20,0,6) or UDim2.new(0,140,0,6)
+        backbar.AnchorPoint = Vector2.new(isinsettings and 1 or 0,0)
+        backbar.Position = not isinsettings and UDim2.new(0,10,1,-11) or UDim2.new(1,-10,0.5,-3)
         backbar.BackgroundColor3 = Data.DarkC
         backbar.Parent = frame
         
@@ -526,6 +568,7 @@ returntable.NewTab = function(name)
         local bar = backbar:Clone()
         bar.BackgroundColor3 = Data.Color
         bar.Size = UDim2.new(0.5,0,1)
+        if isinsettings then bar.AnchorPoint = Vector2.new() end
         bar.Position = UDim2.new()
         bar.Parent = backbar
         
@@ -536,22 +579,20 @@ returntable.NewTab = function(name)
         dot.Parent = bar
         
         local holdframe = Instance.new("TextButton")
-      	holdframe.Size = UDim2.new(1,0,0.5)
-       	holdframe.Position = UDim2.new(0,0,0.5)
+      	holdframe.Size = not isinsettings and UDim2.new(1,0,0.5) or UDim2.new(0.5,0,1)
+       	holdframe.Position = not isinsettings and UDim2.new(0,0,0.5) or UDim2.new(0,0,0.5)
         holdframe.BackgroundTransparency = 1
         holdframe.Text = ""
         holdframe.Parent = frame
         
-        env.Value = args.Default
-        
         local func = args.Function or function() end
         local holding = false
         
-        local round = round or 1
-        
         env.SetValue = function(val)
             env.Value = val
-            valuelabel.Text = math.round(val *10) /10
+            savepath.Value = val
+            print(val)
+            valuelabel.Text = args.Suffix and args.Suffix(val) or math.round(val *100) /100
             func(val)
         end
     
@@ -564,14 +605,10 @@ returntable.NewTab = function(name)
         end)
         
         local moved = function(x) 
-            if not holding then return end
+            --if not holding then return end
             local x = math.clamp(x *scaleup -(backbar.AbsolutePosition.X *scaleup),0,backbar.AbsoluteSize.X *scaleup)
             local val = args.Min + ((args.Max -args.Min) *(x /(backbar.AbsoluteSize.X *scaleup)))
-            env.Value = val
-            
-            multi = 10^round
-            
-            valuelabel.Text = args.Suffix and args.Suffix(val) or math.round(val *multi) /multi
+            env.SetValue(val)
             
             bar.Size = UDim2.new(0,x,1)
             func(val)
@@ -597,7 +634,9 @@ returntable.NewTab = function(name)
       	env.Label:Destroy()
       	frame.Parent = parent
        
-       	env.Value = args.Default
+       	local savepath = save.ModuleValues[args.Name..modules]
+        if not savepath.Value then savepath.Value = args.Default end
+       	env.Value = savepath.Value
         
         local selector = Instance.new("Frame")
       	selector.Size = UDim2.new(1,-20,1,-18)
@@ -614,7 +653,7 @@ returntable.NewTab = function(name)
         button.ZIndex = 2
         button.Parent = selector
         
-        env.Selected = args.Table[args.Default]
+        env.Selected = args.Table[savepath.Value]
         
         local label = Instance.new("TextLabel")
       	label.Size = UDim2.new(1,0,0,selector.AbsoluteSize.Y)
@@ -656,10 +695,92 @@ returntable.NewTab = function(name)
                 opened = false
                 frame.Size = UDim2.new(1,0,0,33)
                 env.Selected = v
+                savepath.Value = i
                 label.Text = args.Name.." - "..tostring(env.Selected)
                 func(v)
             end)
         end
+        
+        T.AddStroke(selector,Data.DarkC)
+        addtooltip(selector,args.Tooltip)
+        T.AddRound(selector,1)
+     
+     	return env
+    end
+
+	local textbox = function(args,parent)
+    	local env = {}
+     
+     	local frame = ModulePreset(args,env,true)
+      	--env.Label:Destroy()
+      	frame.Parent = parent
+        
+        local savepath = save.ModuleValues[args.Name..modules]
+        if not savepath.Value then savepath.Value = args.Default end
+       
+       	local default = savepath.Value
+        
+        local framesize = game:GetService("TextService"):GetTextSize(default, 18, Data.Font, Vector2.new(math.huge,math.huge))
+        local titlesize = game:GetService("TextService"):GetTextSize(args.Name, 22, Data.Font, Vector2.new(math.huge,math.huge))
+        
+        local text = default
+        if titlesize.X +11 > frame.AbsoluteSize.X -framesize.X -10 then
+            text = "..."
+        end
+        
+        local selector = Instance.new("Frame")
+      	selector.Size = UDim2.new(0,framesize.X +10,1,-18)
+       	if text == "..." then selector.Size = UDim2.new(0,20,1,-18) end
+       	selector.Position = UDim2.new(1,-10,0,9)
+        selector.BackgroundColor3 = Data.DarkerC
+        selector.ZIndex = 2
+        selector.ClipsDescendants = true
+        selector.AnchorPoint = Vector2.new(1,0)
+        selector.Parent = frame
+        
+        local button = Instance.new("TextButton")
+      	button.Size = UDim2.new(0.5,0,0,selector.AbsoluteSize.Y)
+       	button.Position = UDim2.new(0.5)
+        button.BackgroundTransparency = 1
+        button.Text = ""
+        button.ZIndex = 3
+        button.Parent = selector
+        
+        local label = Instance.new("TextBox")
+      	label.Size = UDim2.new(1,0,0,selector.AbsoluteSize.Y)
+        label.BackgroundTransparency = 1
+        label.Text = text
+        label.TextColor3 = Data.Color
+        label.TextSize = 18
+        label.Font = Data.Font
+        label.ZIndex = 2
+        label.Position = UDim2.new(0.5,0,0.5)
+        label.AnchorPoint = Vector2.new(0.5,0.5)
+        label.ClearTextOnFocus = false
+        label.ShowNativeInput = false
+        label.Parent = selector
+        
+        args.Function = args.Function or function() end
+        env.Value = default
+        
+        local old
+        label.Focused:Connect(function()
+            selector.Size = UDim2.new(0,game:GetService("TextService"):GetTextSize(env.Value, 18, Data.Font, Vector2.new(math.huge,math.huge)).X +10,0,selector.AbsoluteSize.Y)
+            label.Text = env.Value
+            label:CaptureFocus()
+        end)
+    
+    	label.FocusLost:Connect(function(ent)
+         	env.Value = label.Text
+          	savepath.Value = env.Value
+          	args.Function(env.Value)
+         	label.Text = text == "..." and text or env.Value
+        end)
+    
+    	label:GetPropertyChangedSignal("Text"):Connect(function()
+         	local framesize = game:GetService("TextService"):GetTextSize(label.Text, 18, Data.Font, Vector2.new(math.huge,math.huge)).X
+            selector.Size = UDim2.new(0,framesize +10,0,selector.AbsoluteSize.Y)
+        end)
         
         T.AddStroke(selector,Data.DarkC)
         addtooltip(selector,args.Tooltip)
@@ -673,6 +794,7 @@ returntable.NewTab = function(name)
     	modulelist.Size = UDim2.new(1,0,1,-33)
      	modulelist.Position = UDim2.new(0,0,0,33)
     	modulelist.BackgroundColor3 = light(Data.BgC,0.01)
+     	modulelist.BackgroundTransparency = 0.6
       	modulelist.BorderSizePixel = 0
     	modulelist.Visible = true
         modulelist.ClipsDescendants = true
@@ -722,6 +844,10 @@ returntable.NewTab = function(name)
     	env.NewSelector = function(args)
          	return selector(args,modulelist)
         end
+    
+    	env.NewTextBox = function(args)
+         	return textbox(args,modulelist)
+        end
 
 		list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
         	local size = list.AbsoluteContentSize.Y *scaleup
@@ -765,6 +891,18 @@ end
 
 returntable.Scale = scaleup
 
-T.Notification("Zeouron", "Zeouron has successfully loaded, press M to open the UI",6)
+task.spawn(function(UIContents)
+    if not T.IsMobile then
+    	local notif = T.Notification("Zeouron", "Press Right shift to toggle the UI")
+     	repeat
+        	task.wait()
+        until UIContents.Visible == true
+    	notif.Close()
+    end
+end,UIContents)
+
+if T.Developer then
+	T.Notification("Zeouron","no errors occured during execution",2)
+end
 
 return returntable
