@@ -158,6 +158,9 @@ Contents.AddRound = function(frame,roundyness,scale)
     round.CornerRadius = not scale and (roundyness and UDim.new(0,roundyness) or UDim.new(0,5)) or UDim.new(1,1)
     return round
 end
+Contents.MakeDraggable = function(ui)
+    return Instance.new("UIDragDetector",ui)
+end
 Contents.AddStroke = function(frame,color,thickness)
     local round = Instance.new("UIStroke")
     round.Parent = frame
