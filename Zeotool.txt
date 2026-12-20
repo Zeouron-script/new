@@ -290,7 +290,9 @@ Contents.RunScript = function(foldername,name,githubfolder)
        		return res
         end
     else
-    	writefile("Zeouron/"..foldername.."/"..name..".lua", game:HttpGet(Contents.Github..githubfolder.."/"..name..".lua"))
+        local url = Contents.Github..githubfolder.."/"..game:GetService("HttpService"):UrlEncode(name)..".lua"
+        print(url)
+    	writefile("Zeouron/"..foldername.."/"..name..".lua", game:HttpGet(url))
      	local succ,res = pcall(loadstring(readfile("Zeouron/"..foldername.."/"..name..".lua")))
         if not succ then
             error(res)
